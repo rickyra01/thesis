@@ -1,1 +1,15 @@
+# Environment variables and credentials
+.env
+.env.*
+
+# Local configuration
+config.json
+.vscode
+
+# Python environment
 .venv/
+__pycache__/
+
+# Temporary files and intermediate outputs
+temp.py
+dataset_references.json
