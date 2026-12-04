@@ -128,14 +128,16 @@ with open("dataset_references.json", "w", encoding="utf-8") as f:
     json.dump(dataset_references, f, indent=4)
 
 
-# Data 
+# Data index
 with open("dataset_references.json", "r", encoding="utf-8") as f:
     dataset_references = json.load(f)
 
 
 # Building directory structure
 
-def builder(folder_id, current_path):
+base_path = Path("data/raw")
+
+def builder(folder_id: str, current_path: str = base_path):
 
     folder = dataset_references["folders"][folder_id]
 
@@ -153,10 +155,16 @@ root_id = next(
     if folder["parent_id"] is None
 )
 
-builder(root_id, Path("data/raw"))
+builder(root_id)
 
 
+def downloader(folder_id: str, include_children: bool = True, current_path: str = base_path):
 
+    folder = dataset_references["folders"][folder_id]
+
+    path = f"{current_path}/{folder["name"]}"
+    os.makedirs(path, exist_ok=True)
+    return
 # target_folder = ''
 
 # def download(folder: str):
