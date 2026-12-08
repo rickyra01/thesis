@@ -4,6 +4,12 @@ import json
 import os
 from dotenv import load_dotenv
 from pathlib import Path
+import time
+
+
+base_url = f"https://graph.microsoft.com/v1.0/drives/"
+os.makedirs("data/raw", exist_ok=True)
+base_path = Path("data/raw")
 
 
 # Getting token from .env
@@ -46,7 +52,7 @@ else:
     drive_id = config["drive_id"]
     root_id = config["root_folder_id"]
 
-    url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{root_id}"
+    url = f"{base_url}{drive_id}/items/{root_id}"
 
     response = requests.get(url, headers=headers)
     response.raise_for_status()
@@ -70,9 +76,8 @@ dataset_references["folders"] = {root_id: { "name": root["name"],
 
 
 # Getting indices
-base_url = f"https://graph.microsoft.com/v1.0/drives/"
 
-def explore_folder(id):
+def explore_folder(id: str, save_to_json: bool = True):
     url = f"{base_url}{drive_id}/items/{id}/children?$select=id, name, parentReference, folder, file, size"
     response = requests.get(url, headers=headers)
     response.raise_for_status()
@@ -122,65 +127,84 @@ def explore_folder(id):
             if is_parent:
                 explore_folder(child_id)
 
-explore_folder(root_id)
-
-with open("dataset_references.json", "w", encoding="utf-8") as f:
-    json.dump(dataset_references, f, indent=4)
-
-
-# Data index
-with open("dataset_references.json", "r", encoding="utf-8") as f:
-    dataset_references = json.load(f)
+    if save_to_json:
+        with open("data/dataset_references.json", "w", encoding="utf-8") as f:
+            json.dump(dataset_references, f, indent=4)
 
 
 # Building directory structure
 
-base_path = Path("data/raw")
 
 def builder(folder_id: str, current_path: str = base_path):
+
+    with open("data/dataset_references.json", "r", encoding="utf-8") as f:
+        dataset_references = json.load(f)
 
     folder = dataset_references["folders"][folder_id]
 
     current_path = current_path / folder["name"]
     current_path.mkdir(parents=True, exist_ok=True)
 
+    dataset_references["folders"][folder_id]["local_path"] = str(current_path)
+
+    with open("data/dataset_references.json", "w", encoding="utf-8") as f:
+        json.dump(dataset_references, f, indent=4)
+
     for child_id in folder["children_ids"]:
 
         if child_id in dataset_references["folders"]:
             builder(child_id, current_path)
 
-root_id = next(
-    folder_id
-    for folder_id, folder in dataset_references["folders"].items()
-    if folder["parent_id"] is None
-)
-
-builder(root_id)
+# root_id = next(
+#     folder_id
+#     for folder_id, folder in dataset_references["folders"].items()
+#     if folder["parent_id"] is None
+# )
 
 
-def downloader(folder_id: str, include_children: bool = True, current_path: str = base_path):
 
+def downloader(folder_id: str, include_children: bool = True):
+
+    with open("data/dataset_references.json", "r", encoding="utf-8") as f:
+        dataset_references = json.load(f)
+
+    if folder_id not in dataset_references["folders"]:
+        raise ValueError(f"Folder ID {folder_id} not found in dataset references.")
+    
     folder = dataset_references["folders"][folder_id]
 
-    path = f"{current_path}/{folder["name"]}"
-    os.makedirs(path, exist_ok=True)
-    return
-# target_folder = ''
+    if len(folder["children_ids"]) == 0:
+        return f"Nothing to download in folder {folder_id}"
+    
+    for child_id in folder["children_ids"]:
 
-# def download(folder: str):
+        if child_id in dataset_references["files"]:
 
-#     try:
-#         id = dataset_references['folders'][folder]
-#     except:
-#         raise ValueError("Folder not found.")
+            file = dataset_references["files"][child_id]
+            file_url = f"{base_url}{drive_id}/items/{child_id}/content"
 
-#     url = f'{base_url}{drive_id}/items/{id}/content'
+            response = requests.get(file_url, headers=headers, stream=True)
+            response.raise_for_status()
 
-#     response = requests.get(url, headers=headers)
-#     response.raise_for_status()
+            if folder.get("local_path") is None:
+                raise ValueError(f"Local path for folder {folder_id} not found.")
+            
+            with open(Path(folder["local_path"], file["name"]), "wb") as f:
+                for chunk in response.iter_content(chunk_size=1024*1024):
+                    if chunk:
+                        f.write(chunk)
 
-#     with open(folder, "wb") as f:
-#         f.write(response.content)
+        elif child_id in dataset_references["folders"] and include_children:
+            downloader(child_id, include_children=include_children)
 
-#     print(f"Download completato: {folder}")
-#     print(f"Dimensione: {len(response.content) / 1024:.2f} KB")
+if __name__ == "__main__":
+
+    explore_folder(root_id)
+    builder(root_id)
+
+    print("Starting download...")
+    start = time.time()
+    downloader("01NTXXKHRNM73FIUDHZ5DYEFZHBCEZYSCK", include_children=True)
+    end = time.time()
+    print(f'Download completed in {end - start:.2f} seconds.')
+    
