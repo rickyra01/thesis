@@ -1,10 +1,19 @@
 import requests
 from pathlib import Path
+import json
+import os
+from dotenv import load_dotenv
 
-def downloader(folder_id: str, include_children: bool = True):
 
-    with open("data/dataset_references.json", "r", encoding="utf-8") as f:
-        dataset_references = json.load(f)
+def get_access_token():
+    load_dotenv(override=True)
+    access_token = os.getenv("GRAPH_ACCESS_TOKEN")
+    if not access_token:
+        raise ValueError("Access token not found in .env")
+    return access_token
+
+
+def download(drive_id: str, folder_id: str, index: dict, include_children: bool = True):
 
     if folder_id not in dataset_references["folders"]:
         raise ValueError(f"Folder ID {folder_id} not found in dataset references.")
@@ -33,4 +42,26 @@ def downloader(folder_id: str, include_children: bool = True):
                         f.write(chunk)
 
         elif child_id in dataset_references["folders"] and include_children:
-            downloader(child_id, include_children=include_children)
+            download(child_id, include_children=include_children)
+
+
+if __name__ == "__main__":
+
+    base_url = f"https://graph.microsoft.com/v1.0"
+    os.makedirs("data/raw", exist_ok=True)
+    base_path = Path("data/raw")
+
+    # Access token
+    access_token = get_access_token()
+    headers = {
+        "Authorization": f"Bearer {access_token}"
+        }
+
+    with open("data/dataset_references.json", "w", encoding="utf-8") as f:
+        dataset_references = json.load(f)
+
+    with open("config.json", "r", encoding="utf-8") as f:
+        root_id = f["root_folder_id"]
+        drive_id = f["drive_id"]
+
+    download(drive_id, root_id, dataset_references, include_children=True)
