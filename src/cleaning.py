@@ -1,3 +1,6 @@
+from pathlib import Path
+import json
+
 def clean_economic_bulletin(filename: str):
 
     lines = filename.splitlines()
@@ -71,4 +74,10 @@ def clean_presso_conference(filename: str):
 
 if __name__ == "__main__":
 
-    clean_economic_bulletin(filename)
+    base_path = Path("data/extracted")
+    with open("data/dataset_references.json", "r", encoding="utf-8") as f:
+        dataset_references = json.load(f)
+
+    
+
+    # clean_economic_bulletin(filename)

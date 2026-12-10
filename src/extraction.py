@@ -77,15 +77,30 @@ if __name__ == "__main__":
     PROJECT_DIR = SRC_DIR.parent
     OUTPUT_DIR = PROJECT_DIR / "data" / "extracted"
 
+    # Getting data index and parent folder id
     with open(f"{PROJECT_DIR}/data/dataset_references.json", "r", encoding="utf-8") as f:
         dataset_references = json.load(f)
+    with open("config.json", "r", encoding="utf-8") as f:
+        data_folder = f["data_folder"]
 
+    # Retrieving folders' ids. 
+    ids = [id for id in dataset_references["folders"][data_folder]["children_ids"] if id in dataset_references["folders"]]
 
     # pdf folders
     # economic_bulletins, accounts, monthly_bulletins
-    ids = ["01NTXXKHUD625K3HFHWNG3PUZL54AGD6FU","01NTXXKHQ3DMOZ47A4IBHZ3BCZ7YVNDWIC","01NTXXKHS677JCRWC47JCYJXLSFMRGUDTS"]
+    pdf_ids = [id for id in ids if dataset_references["folders"][id]["name"] in [
+        "economic_bulletins",
+        "monthly_bulletins",
+        "accounts"
+    ]]
 
-    for folder_id in ids:
+    html_id = set(ids) - set(pdf_ids)
+
+    if len(pdf_ids) != 3 or len(html_id) != 1:
+        raise Exception(f"Number of folders in {dataset_references["folders"][data_folder]["name"]} not matching. There should be three pdf files' folders and one html's folder.")
+
+    # Extracting pdfs
+    for folder_id in pdf_ids:
 
         folder = dataset_references["folders"][folder_id]
         folder_path = Path(folder["local_path"])
@@ -152,13 +167,8 @@ if __name__ == "__main__":
                 for filename, error in failure_log:
                     f.write(f"{filename} | {error}\n")
 
-
-
-    # html folder
-    # press conferences
-    press_conferences = "01NTXXKHSPCVUO2FAXEFCYBHQJZGHB4IHE"
-
-    folder = dataset_references["folders"][press_conferences]
+    # Extracting html
+    folder = dataset_references["folders"][html_id]
 
     folder_path = Path(folder["local_path"])
 
