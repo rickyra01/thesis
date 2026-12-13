@@ -29,7 +29,7 @@ def get_stop_page(filename: str, stop_word: str, start_page: int = 0, tolerance:
                 return i + tolerance
     return None
 
-def html_extractor(filename):
+def html_extractor(filename: str):
 
     with open(filename, "r", encoding="utf-8") as f:
         html = f.read()
@@ -50,15 +50,15 @@ def html_extractor(filename):
 
     # Possibili titoli iniziali
     start_pattern = re.compile(
-        r"^\s*(?:#\s*)?(?:"
-        r"PRESS CONFERENCE|"
-        r"INTRODUCTORY STATEMENT|"
-        r"INTRODUCTORY STATEMENT WITH Q&A|"
-        r"INTRODUCTORY STATEMENT TO THE PRESS CONFERENCE \(WITH Q&A\)|"
-        r"ECB Press conference: Introductory statement"
-        r")\s*$",
-        flags=re.IGNORECASE | re.MULTILINE
-    )
+    r"^\s*(?:#\s*)?(?:"
+    r"PRESS CONFERENCE|"
+    r"TRANSCRIPT OF THE PRESS BRIEFING|"
+    r"INTRODUCTORY STATEMENT"
+    r"(?: TO THE PRESS CONFERENCE)?"
+    r"(?:\s+WITH\s+(?:THE\s+)?Q\s*&\s*A|\s*\(\s*WITH\s+(?:THE\s+)?Q\s*&\s*A\s*\))?"
+    r")\s*$",
+    flags=re.IGNORECASE | re.MULTILINE
+)
 
     # Individua l'incipit
     match = start_pattern.search(text)

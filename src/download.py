@@ -3,14 +3,7 @@ from pathlib import Path
 import json
 import os
 from dotenv import load_dotenv
-
-
-def get_access_token():
-    load_dotenv(override=True)
-    access_token = os.getenv("GRAPH_ACCESS_TOKEN")
-    if not access_token:
-        raise ValueError("Access token not found in .env")
-    return access_token
+from explore import get_access_token
 
 
 def download(drive_id: str, folder_id: str, index: dict, include_children: bool = True):
@@ -64,7 +57,7 @@ if __name__ == "__main__":
     # Getting folder to download
     with open("config.json", "r", encoding="utf-8") as f:
         drive_id = f["drive_id"]
-        if not f.get("data_folder"):
+        if not f.get("data_folder_id"):
             raise Exception("Data folder id not found. Update config.json.")
         folder_id = f["data_folder"]
 

@@ -12,5 +12,7 @@ __pycache__/
 
 # Temporary files and intermediate outputs
 temp.py
-dataset_references.json
+temp.txt
 data
+
+estratti_manualmente.csv
