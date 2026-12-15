@@ -28,13 +28,6 @@ def clean_economic_bulletin(text: str):
         if "ecb economic bulletin" in line.lower() and "issue" in line.lower():
             continue
 
-        # if "contents" in line.lower():
-        #     print(
-        #         f"Riga: {line!r} | "
-        #         f"Precedente: {previous_non_empty_line!r} | "
-        #         f"Inside doc: {inside_doc}"
-        #     )
-
         # Sources
         if line.strip().lower().startswith(("source:", "sources:")):
             continue
@@ -94,14 +87,6 @@ def clean_monthly_bulletin(text: str):
     skip_next = False
 
     cleaned_lines = []
-
-    # word = "EDITORIAL"
-    # pattern = re.compile(
-    # r"^\s*#*\s*\*{0,2}\s*" +
-    # r"\s*".join(map(re.escape, word)) +
-    # r"\s*\*{0,2}\s*$",
-    # re.IGNORECASE
-    # )
 
     for line in lines:
 
@@ -197,8 +182,54 @@ def clean_accounts(text: str):
     return cleaned_text
 
 
-def clean_press_conference(filename: str):
-    return
+def clean_press_conference(text: str):
+
+    lines = text.splitlines()
+    cleaned_lines = []
+    
+    inside_doc = False
+
+    end_pattern = re.compile(
+    r"(?:"
+    r"We are now ready to take your questions|"
+    r"We are now at your disposal for questions|"
+    r"Transcript of the questions asked"
+    r")",
+    flags=re.IGNORECASE
+)
+
+    start_pattern = re.compile(
+    r"(?:"
+    r"Ladies and gentlemen|"
+    r"Good afternoon|"
+    r"Let me just say a few words"
+    r")",
+    flags=re.IGNORECASE
+)
+    
+    for line in lines:
+
+        if start_pattern.search(line):
+            inside_doc = True
+
+        if end_pattern.search(line):
+            inside_doc = False
+            continue
+
+        if not inside_doc:
+            if not start_pattern.search(line):
+                continue
+            inside_doc = True
+            continue
+
+        if not line.strip():
+            continue
+
+        cleaned_lines.append(line)
+
+    cleaned_text = "\n".join(cleaned_lines)
+
+    return cleaned_text
 
 
 if __name__ == "__main__":
@@ -234,8 +265,8 @@ if __name__ == "__main__":
                 text = clean_monthly_bulletin(raw_text)
             elif folder.name == 'accounts':
                 text = clean_accounts(raw_text)
-            # elif folder.name == 'press_conferences':
-            #     text = clean_press_conference(raw_text)
+            elif folder.name == 'press_conferences':
+                text = clean_press_conference(raw_text)
             else:
                 continue
             
@@ -247,9 +278,18 @@ if __name__ == "__main__":
             original_chars = len(raw_text)
             cleaned_chars = len(text)
 
+            # Check empty outputs
+            if cleaned_chars == 0:
+                print(f"Warning: file {file.stem} too clean!")
+
+            # Check no changes
+            if cleaned_chars == original_chars:
+                print(f"Warning: file {file.stem} not cleaned!")
+
             if original_chars:
                 delta_len_perc = (original_chars - cleaned_chars) / original_chars * 100
             else:
                 delta_len_perc = 0
 
-            print(f"Riduzione: {delta_len_perc:.2f}%")
+            if delta_len_perc >= 50:
+                print(f"Riduzione: {delta_len_perc:.2f}%")

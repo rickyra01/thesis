@@ -18,6 +18,7 @@ def pdf_extractor(filename: str, stop_page: int = None):
 
     return text
 
+
 def get_stop_page(filename: str, stop_word: str, start_page: int = 0, tolerance: int = 0):
 
     with pymupdf.open(filename) as doc:
@@ -28,6 +29,7 @@ def get_stop_page(filename: str, stop_word: str, start_page: int = 0, tolerance:
             if re.search(rf"(?im)^\s*{re.escape(stop_word)}\s*$", text):
                 return i + tolerance
     return None
+
 
 def html_extractor(filename: str):
 
@@ -70,6 +72,7 @@ def html_extractor(filename: str):
     text = text[match.start():]
 
     return text
+
 
 if __name__ == "__main__":
 
