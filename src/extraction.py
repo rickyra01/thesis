@@ -84,7 +84,7 @@ if __name__ == "__main__":
     with open(f"{PROJECT_DIR}/data/dataset_references.json", "r", encoding="utf-8") as f:
         dataset_references = json.load(f)
     with open("config.json", "r", encoding="utf-8") as f:
-        data_folder = f["data_folder"]
+        data_folder = f["data_folder_id"]
 
     # Retrieving folders' ids. 
     ids = [id for id in dataset_references["folders"][data_folder]["children_ids"] if id in dataset_references["folders"]]
@@ -100,7 +100,8 @@ if __name__ == "__main__":
     html_id = set(ids) - set(pdf_ids)
 
     if len(pdf_ids) != 3 or len(html_id) != 1:
-        raise Exception(f"Number of folders in {dataset_references["folders"][data_folder]["name"]} not matching. There should be three pdf files' folders and one html's folder.")
+        data_folder_name = dataset_references["folders"][data_folder]["name"]
+        raise Exception(f"Number of folders in {data_folder_name} not matching. There should be three pdf files' folders and one html's folder.")
 
     # Extracting pdfs
     for folder_id in pdf_ids:

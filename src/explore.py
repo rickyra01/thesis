@@ -14,10 +14,13 @@ def get_access_token():
     return access_token
 
 
-def config(base_url: str):
+def config(headers: str, base_url: str = "https://graph.microsoft.com/v1.0"):
 
-    with open("config.json", "r") as f:
-        config = json.load(f)
+    try:
+        with open("config.json", "r") as f:
+            config = json.load(f)
+    except:
+        raise Exception('config.json not found in project directory.')
 
     if not config.get("drive_id") or not config.get("root_folder_id"):
 
@@ -49,7 +52,7 @@ def config(base_url: str):
         drive_id = config["drive_id"]
         root_id = config["root_folder_id"]
 
-        url = f"{base_url}{drive_id}/items/{root_id}"
+        url = f"{base_url}/drives/{drive_id}/items/{root_id}"
 
         response = requests.get(url, headers=headers)
         response.raise_for_status()
@@ -58,16 +61,16 @@ def config(base_url: str):
     return drive_id, root_id
 
 
-def build_index(drive_id: str, start_id: str):
+def build_index(drive_id: str, start_id: str, base_url: str = "https://graph.microsoft.com/v1.0"):
 
-    url = f"{base_url}/{drive_id}/items/{start_id}"
+    url = f"{base_url}/drives/{drive_id}/items/{start_id}"
     response = requests.get(url, headers=headers)
     response.raise_for_status()
     response = response.json()
 
     def explore_folder(id: str = start_id):
 
-        url = f"{base_url}/{drive_id}/items/{id}/children?$select=id, name, parentReference, folder, file, size"
+        url = f"{base_url}/drives/{drive_id}/items/{id}/children?$select=id, name, parentReference, folder, file, size"
         response = requests.get(url, headers=headers)
         response.raise_for_status()
         response = response.json()
@@ -148,41 +151,8 @@ def build_directory(folder_id: str, index: dict, path: str):
             build_directory(child_id, index, current_path)
 
 
-def download(folder_id: str, index: dict, include_children: bool = True):
-
-    if folder_id not in dataset_references["folders"]:
-        raise ValueError(f"Folder ID {folder_id} not found in dataset references.")
-    
-    folder = dataset_references["folders"][folder_id]
-
-    if len(folder["children_ids"]) == 0:
-        return f"Nothing to download in folder {folder_id}"
-    
-    for child_id in folder["children_ids"]:
-
-        if child_id in dataset_references["files"]:
-
-            file = dataset_references["files"][child_id]
-            file_url = f"{base_url}{drive_id}/items/{child_id}/content"
-
-            response = requests.get(file_url, headers=headers, stream=True)
-            response.raise_for_status()
-
-            if folder.get("local_path") is None:
-                raise ValueError(f"Local path for folder {folder_id} not found.")
-            
-            with open(Path(folder["local_path"], file["name"]), "wb") as f:
-                for chunk in response.iter_content(chunk_size=1024*1024):
-                    if chunk:
-                        f.write(chunk)
-
-        elif child_id in dataset_references["folders"] and include_children:
-            download(child_id, include_children=include_children)
-
-
 if __name__ == "__main__":
 
-    base_url = f"https://graph.microsoft.com/v1.0"
     os.makedirs("data/raw", exist_ok=True)
     base_path = Path("data/raw")
 
@@ -193,14 +163,14 @@ if __name__ == "__main__":
         }
 
     # Config
-    drive_id, root_id = config()
+    drive_id, root_id = config(headers=headers)
 
     # Build index
     dataset_references = build_index(drive_id, root_id)
 
     # Make directory structure
-    build_directory(root_id, dataset_references)
+    build_directory(folder_id=root_id, index=dataset_references, path=base_path)
 
     # Save index
     with open("data/dataset_references.json", "w", encoding="utf-8") as f:
-        json.dump(f)
+        json.dump(dataset_references, f, indent=4)
