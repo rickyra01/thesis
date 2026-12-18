@@ -3,6 +3,24 @@ from bs4 import BeautifulSoup
 from pathlib import Path
 import re
 import json
+import time
+
+
+def get_stop_page(filename: str, stop_words: list[str], start_page: int = 0, tolerance: int = 0):
+
+    pattern = re.compile(
+        rf"(?im)^\s*(?:{'|'.join(re.escape(word) for word in stop_words)})\s*$"
+    )
+
+    with pymupdf.open(filename) as doc:
+
+        for i in range(start_page, len(doc)):
+            text = doc[i].get_text()
+
+            if pattern.search(text):
+                return i + tolerance
+            
+    return None
 
 
 def pdf_extractor(filename: str, stop_page: int = None):
@@ -12,23 +30,15 @@ def pdf_extractor(filename: str, stop_page: int = None):
         pages = range(stop_page if stop_page is not None else len(doc))
 
         text = doc.to_markdown(header=False,
-                            footer=False,show_progress=True, ignore_images=True, page_separators=True, ignore_graphics=True,
-                            pages = pages
-                            )
+                               footer=False,
+                               show_progress=True, 
+                               ignore_images=True, 
+                               page_separators=True, 
+                               ignore_graphics=True,
+                               pages = pages
+                               )
 
     return text
-
-
-def get_stop_page(filename: str, stop_word: str, start_page: int = 0, tolerance: int = 0):
-
-    with pymupdf.open(filename) as doc:
-
-        for i in range(start_page, len(doc)):
-            text = doc[i].get_text()
-
-            if re.search(rf"(?im)^\s*{re.escape(stop_word)}\s*$", text):
-                return i + tolerance
-    return None
 
 
 def html_extractor(filename: str):
@@ -84,7 +94,7 @@ if __name__ == "__main__":
     with open(f"{PROJECT_DIR}/data/dataset_references.json", "r", encoding="utf-8") as f:
         dataset_references = json.load(f)
     with open("config.json", "r", encoding="utf-8") as f:
-        data_folder = f["data_folder_id"]
+        data_folder = json.load(f)["data_folder_id"]
 
     # Retrieving folders' ids. 
     ids = [id for id in dataset_references["folders"][data_folder]["children_ids"] if id in dataset_references["folders"]]
@@ -97,17 +107,23 @@ if __name__ == "__main__":
         "accounts"
     ]]
 
-    html_id = set(ids) - set(pdf_ids)
+    html_ids = set(ids) - set(pdf_ids)
 
-    if len(pdf_ids) != 3 or len(html_id) != 1:
+    if len(pdf_ids) != 3 or len(html_ids) != 1:
         data_folder_name = dataset_references["folders"][data_folder]["name"]
-        raise Exception(f"Number of folders in {data_folder_name} not matching. There should be three pdf files' folders and one html's folder.")
+        raise Exception(
+            f"Number of folders in {data_folder_name} not matching. There should be three pdf files' folders and one html's folder."
+            "There should be three pdf files' folders and one html's folder."
+            )
+
+    html_id = next(iter(html_ids))
 
     # Extracting pdfs
     for folder_id in pdf_ids:
 
         folder = dataset_references["folders"][folder_id]
         folder_path = Path(folder["local_path"])
+        folder_name = folder["name"]
 
         files = [
             folder_path / dataset_references["files"][id]["name"]
@@ -120,28 +136,31 @@ if __name__ == "__main__":
 
         failure_log = []
         success_count = 0
+
+        print(f"Starting extraction for {folder_name}")
+        start_time = time.time()
         
         for file in files:
-            print(f"Processing: {file.name}")
+            # print(f"Processing: {file.name}")
             output_path = output_folder / f"{file.stem}.md"
 
             if "economic" in folder["name"]:
-                stop_word = "statistics"
+                stop_words = ["statistics"]
                 start_page = 5
                 tolerance = 0
             elif "monthly" in folder["name"]:
-                stop_word = "euro area statistics"
+                stop_words = ["euro area statistics"]
                 start_page = 5
                 tolerance = 0
             elif "accounts" in folder["name"]:
-                stop_word = "press release"
+                stop_words = ["press release", "press releases"]
                 start_page = 0
                 tolerance = 1
             else:
                 stop_word = None
 
             try:
-                stop_page = get_stop_page(file, stop_word, start_page, tolerance) if stop_word else None
+                stop_page = get_stop_page(file, stop_words, start_page, tolerance) if stop_words else None
 
                 if stop_page is None:
                     failure_log.append((file.name, "Stop word non trovato. Processato tutto il documento"))
@@ -162,18 +181,27 @@ if __name__ == "__main__":
                     (file.name, f"{type(e).__name__}: {e}")
                 )
 
-        print(f"Elaborati correttamente: {success_count}")
-        print(f"File problematici: {len(failure_log)}")
-        print(f"File totali: {len(files)}")
+        elapsed = time.time() - start_time
+        print(
+            f"Extraction completed for {folder_name} in "
+            f"{int(elapsed // 60)} minutes and "
+            f"{int(elapsed % 60)} seconds"
+            )       
+        print(f"Correctly extracted: {success_count}")
+        print(f"Failed extractions: {len(failure_log)}")
+        print(f"Total files: {len(files)}")
 
         if failure_log:
             with open(output_folder / "failure_log.txt", "w", encoding="utf-8") as f:
                 for filename, error in failure_log:
                     f.write(f"{filename} | {error}\n")
 
-    # Extracting html
-    folder = dataset_references["folders"][html_id]
 
+    # Extracting html
+    start_time = time.time()
+
+    folder = dataset_references["folders"][html_id]
+    folder_name = folder["name"]
     folder_path = Path(folder["local_path"])
 
     files = [
@@ -213,10 +241,16 @@ if __name__ == "__main__":
         except Exception as e:
             failure_log.append((file.name, f"Errore inatteso: {type(e).__name__}: {e}"))
 
-    print("HTML:")
-    print(f"Elaborati correttamente: {success_count}")
-    print(f"File problematici: {len(failure_log)}")
-    print(f"File totali: {len(files)}")
+
+    elapsed = time.time() - start_time
+    print(
+        f"Extraction completed for {folder_name} in "
+        f"{int(elapsed // 60)} minutes and "
+        f"{int(elapsed % 60)} seconds"
+        )       
+    print(f"Correctly extracted: {success_count}")
+    print(f"Failed extractions: {len(failure_log)}")
+    print(f"Total files: {len(files)}")
 
     if failure_log:
         log_path = output_folder / "failure_log.txt"
