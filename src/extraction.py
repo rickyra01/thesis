@@ -63,6 +63,7 @@ def html_extractor(filename: str):
     # Possibili titoli iniziali
     start_pattern = re.compile(
     r"^\s*(?:#\s*)?(?:"
+    r"ECB Press conference: Introductory statement|"
     r"PRESS CONFERENCE|"
     r"TRANSCRIPT OF THE PRESS BRIEFING|"
     r"INTRODUCTORY STATEMENT"
